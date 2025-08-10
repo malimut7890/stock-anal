@@ -1,0 +1,3 @@
+# ŚCIEŻKA: C:\Users\Msi\Desktop\stock anal\requirements.txt
+yfinance>=0.2.52
+requests>=2.31.0

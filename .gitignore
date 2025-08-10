@@ -1,0 +1,11 @@
+# ŚCIEŻKA: C:\Users\Msi\Desktop\stock anal\.gitignore
+__pycache__/
+*.pyc
+.venv/
+env/
+venv/
+.logs/
+logs/
+data/
+config/api_keys.json
+config/sectors.json
