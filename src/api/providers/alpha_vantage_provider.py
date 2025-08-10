@@ -4,14 +4,16 @@
 from __future__ import annotations
 
 """
-Szkielet providera Alpha Vantage – wymaga klucza API.
-Pobiera podstawowe informacje o spółce (overview).
+Provider Alpha Vantage – wymaga klucza API.
+Pobiera podstawowe informacje o spółce (OVERVIEW) i mapuje wskaźniki.
 """
 
 import logging
 from typing import Optional, Dict, Any
 
 import requests
+
+from core.metrics import normalize
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,9 @@ class AlphaVantageProvider:
             if not data or "Symbol" not in data:
                 logger.error("Pusty/niepoprawny wynik z Alpha Vantage dla %s: %s", ticker, data)
                 return None
+
+            metrics = normalize("alpha_vantage", data)
+
             return {
                 "name": data.get("Name") or ticker.upper(),
                 "ticker": data.get("Symbol", ticker.upper()),
@@ -46,6 +51,9 @@ class AlphaVantageProvider:
                 "revenue": _safe_float(data.get("RevenueTTM")),
                 "margin": _safe_float(data.get("ProfitMargin")) * 100 if data.get("ProfitMargin") else None,
                 "development_phase": None,
+                "metrics": metrics,
+                "raw_provider": self.name,
+                "raw_payload": data,
             }
         except Exception as e:
             logger.error("Błąd pobierania z Alpha Vantage dla %s: %s", ticker, e)

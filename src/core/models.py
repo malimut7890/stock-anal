@@ -7,7 +7,7 @@ from __future__ import annotations
 Modele danych aplikacji.
 """
 
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from typing import Optional, Dict, Any
 
 
@@ -29,6 +29,13 @@ class CompanySnapshot:
     revenue: Optional[float] = None  # przychody
     margin: Optional[float] = None  # marża w %
     points: Optional[float] = None  # punkty (logika później)
+
+    # NOWE: elastyczne wskaźniki kanoniczne (np. "PE Ratio", "Market Cap", ...)
+    metrics: Dict[str, Optional[float]] = field(default_factory=dict)
+
+    # (opcjonalnie) surowe dane od dostawcy do dalszej analizy (nie edytowane w UI)
+    raw_provider: Optional[str] = None
+    raw_payload: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

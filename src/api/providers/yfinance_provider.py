@@ -11,6 +11,8 @@ try:
 except Exception:  # pragma: no cover
     yf = None  # jeżeli brak pakietu, provider zadziała jako niedostępny
 
+from core.metrics import normalize
+
 logger = logging.getLogger(__name__)
 
 
@@ -35,17 +37,20 @@ class YFinanceProvider:
             name = info.get("longName") or info.get("shortName")
             sector = info.get("sector")
             industry = info.get("industry")
-            # revenue i margin mogą nie być dostępne – ustawiamy None
-            revenue = None
-            margin = None
+
+            metrics = normalize("yfinance", info)
+
             return {
                 "name": name or ticker.upper(),
                 "ticker": ticker.upper(),
                 "sector": sector,
                 "industry": industry,
-                "revenue": revenue,
-                "margin": margin,
+                "revenue": info.get("totalRevenue"),  # może być None
+                "margin": (info.get("profitMargins") or 0) * 100 if info.get("profitMargins") is not None else None,
                 "development_phase": None,
+                "metrics": metrics,
+                "raw_provider": self.name,
+                "raw_payload": info,
             }
         except Exception as e:  # pragma: no cover - zależne od sieci
             logger.error("Błąd pobierania z yfinance dla %s: %s", ticker, e)

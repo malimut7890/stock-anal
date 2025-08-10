@@ -115,6 +115,9 @@ class MainTab(ttk.Frame):
                 revenue=data.get("revenue"),
                 margin=data.get("margin"),
                 points=None,
+                metrics=data.get("metrics") or {},
+                raw_provider=data.get("raw_provider"),
+                raw_payload=data.get("raw_payload"),
             )
             save_snapshot(snap)
 
@@ -153,6 +156,7 @@ class MainTab(ttk.Frame):
             "revenue": None,
             "margin": None,
             "points": None,
+            "metrics": {},
         }
         dlg = EditCompanyDialog(self, snap)
         self.wait_window(dlg)
