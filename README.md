@@ -54,3 +54,44 @@ pip install -r requirements.txt -r requirements-dev.txt
 python "C:\Users\Msi\Desktop\stock anal\run.py"
 # lub wygodnie:
 "C:\Users\Msi\Desktop\stock anal\run_app.bat"
+# ETAPY DO ZROBIENIA (Backlog kalkulatora i aplikacji)
+
+> Ten plik będziemy aktualizować po KAŻDEJ iteracji. Odhaczamy po zakończeniu ✅.
+
+## 0. Stabilność środowiska i uruchamianie
+- [x] Shim `core/__init__.py` dla starych importów (`from core import ...`) ✅
+- [ ] Komendy dev: używać `.\.venv\Scripts\python.exe -m <narzędzie>` aby uniknąć PATH problemów
+- [ ] Skrypt PowerShell `tools/dev-setup.ps1` dodający lokalnie na czas sesji `...\Python311\Scripts` do PATH (opcjonalnie)
+
+## 1. Kalkulator 0–100 (funkcjonalny MVP)
+- [ ] Fundamenty 0–80: już liczymy „main + thresholds”; dodać **fallbacki per config** dla braków (częściowo działa)
+- [ ] Mediany wskaźników dla ≥3 spółek w tym samym **sektorze + fazie** (dynamiczne progi)
+- [ ] Trendy kwartalne/roczne: kary/premie wg specyfikacji
+- [ ] Agregacja 0–100: + Rynek 10% + Stopy zwrotu 10%
+- [ ] Rekomendacja (Kupno/Trzymaj/Sprzedaj) + kolumna w tabeli + tooltip z uzasadnieniem
+- [ ] Przycisk „Policz punkty” w zakładce **Główna** + autozapis wyniku do migawki
+
+## 2. Multi-provider API i rotacja kluczy
+- [ ] Merge braków: provider 1 -> uzupełnij, brakujące dociąga provider 2/3…
+- [ ] Mapowanie kluczy -> kanoniczne metryki z `core.metrics`
+- [ ] Cache HTTP (TTL) + backoff + rotacja `FINNHUB_API_KEY_[1..N]`
+- [ ] Log telemetry (ile pól wypełnił który provider)
+
+## 3. UI/UX
+- [x] Scroll w oknie edycji (dużo pól) ✅
+- [ ] „Sektory”: weryfikacja JSON + podpowiedzi (walidacja schematem)
+- [ ] Status bar (ile pobranych, ile braków)
+- [ ] Eksport raportu (CSV/Excel) z punktacją i składnikami
+
+## 4. Testy/CI
+- [ ] Testy dla median/trendów/rek. (pytest)
+- [ ] GitHub Actions: black + flake8 + pytest + coverage + blokada PR
+
+## 5. Dokumentacja
+- [ ] README: pełna instrukcja instalacji na Windows + FAQ (PATH, pip user install)
+- [ ] Opis formatu `config/sectors.json` i przykład `Technology`
+
+---
+
+## Notatka z poprzedniej iteracji (do pamięci)
+> „Uwaga: w tym etapie nie liczę jeszcze trendów kwartalnych, median z ≥3 spółek ani globalnych 0–100. To zrobimy w następnym kroku, po Twojej akceptacji.” – **zapisane** i rozbite powyżej na listę zadań.

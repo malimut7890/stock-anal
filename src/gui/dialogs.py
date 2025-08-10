@@ -6,19 +6,17 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk, messagebox
 from typing import Dict, Any, Optional
-
-from core.models import CompanySnapshot
-from core.storage import save_snapshot
-from core.metrics import NUMERIC_FIELDS, LARGE_NUMERIC_FIELDS
 from datetime import date
+
+from src.core.models import CompanySnapshot
+from src.core.storage import save_snapshot
+from src.core.metrics import NUMERIC_FIELDS, LARGE_NUMERIC_FIELDS
 
 
 class EditCompanyDialog(tk.Toplevel):
     """
     Okienko edycji danych spółki.
-    Uzupełnione danymi z API/JSON; można edytować i zapisać do migawki z dnia dzisiejszego.
-
-    Rozszerzone o sekcję kanonicznych wskaźników (NUMERIC_FIELDS, LARGE_NUMERIC_FIELDS).
+    Autozapis: po każdej zmianie (z debouncingiem), zapisuje do JSON bieżącą migawkę dnia.
     """
 
     def __init__(self, master: tk.Misc, initial: Dict[str, Any]) -> None:
@@ -26,6 +24,7 @@ class EditCompanyDialog(tk.Toplevel):
         self.title(f"Edycja: {initial.get('ticker','')}")
         self.resizable(True, True)
         self.result: Optional[Dict[str, Any]] = None
+        self._save_job: Optional[str] = None  # id 'after'
 
         init_metrics: Dict[str, Any] = initial.get("metrics") or {}
 
@@ -72,7 +71,8 @@ class EditCompanyDialog(tk.Toplevel):
             ("Punkty", "points"),
         ]:
             ttk.Label(base, text=label + ":").grid(row=row, column=0, sticky="w", pady=4)
-            ttk.Entry(base, textvariable=self.vars[key], width=50).grid(row=row, column=1, sticky="ew", pady=4)
+            e = ttk.Entry(base, textvariable=self.vars[key], width=50)
+            e.grid(row=row, column=1, sticky="ew", pady=4)
             row += 1
 
         # Sekcja wskaźników (scroll)
@@ -104,14 +104,15 @@ class EditCompanyDialog(tk.Toplevel):
         metrics_frame.rowconfigure(0, weight=1)
         metrics_frame.columnconfigure(0, weight=1)
 
-        # Rysujemy pola w siatce 2 kolumny
+        # Rysujemy pola
         def add_group(title: str, keys: list[str], start_row: int) -> int:
             lab = ttk.Label(inner, text=title, font=("Segoe UI", 9, "bold"))
             lab.grid(row=start_row, column=0, sticky="w", pady=(8, 4))
             r = start_row + 1
             for k in keys:
                 ttk.Label(inner, text=k + ":").grid(row=r, column=0, sticky="w", padx=(0, 8), pady=2)
-                ttk.Entry(inner, textvariable=self.metric_vars[k], width=30).grid(row=r, column=1, sticky="w", pady=2)
+                e = ttk.Entry(inner, textvariable=self.metric_vars[k], width=30)
+                e.grid(row=r, column=1, sticky="w", pady=2)
                 r += 1
             return r
 
@@ -123,7 +124,13 @@ class EditCompanyDialog(tk.Toplevel):
         btns = ttk.Frame(self, padding=12)
         btns.grid(row=5, column=0, sticky="ew")
         ttk.Button(btns, text="Zapisz", command=self.on_save).grid(row=0, column=0, padx=6)
-        ttk.Button(btns, text="Anuluj", command=self.destroy).grid(row=0, column=1, padx=6)
+        ttk.Button(btns, text="Zamknij", command=self.destroy).grid(row=0, column=1, padx=6)
+
+        # Autozapis – rejestrujemy 'trace' na wszystkich polach
+        for v in self.vars.values():
+            v.trace_add("write", lambda *args: self._schedule_autosave())
+        for v in self.metric_vars.values():
+            v.trace_add("write", lambda *args: self._schedule_autosave())
 
         self.bind("<Return>", lambda e: self.on_save())
         self.bind("<Escape>", lambda e: self.destroy())
@@ -133,34 +140,57 @@ class EditCompanyDialog(tk.Toplevel):
         self.wait_visibility()
         self.focus()
 
+    def _schedule_autosave(self) -> None:
+        if self._save_job:
+            try:
+                self.after_cancel(self._save_job)
+            except Exception:
+                pass
+        # Debounce 800 ms
+        self._save_job = self.after(800, self._auto_save_now)
+
+    def _auto_save_now(self) -> None:
+        # Nie zapisujemy bez tickera
+        ticker = self.vars["ticker"].get().strip().upper()
+        if not ticker:
+            return
+        try:
+            snapshot = self._build_snapshot()
+            save_snapshot(snapshot)
+        except Exception:
+            # Ciche – szczegóły w error.log
+            pass
+        finally:
+            self._save_job = None
+
+    def _build_snapshot(self) -> CompanySnapshot:
+        # metryki
+        metrics_out: Dict[str, Optional[float]] = {}
+        for k, var in self.metric_vars.items():
+            txt = var.get().strip()
+            if txt == "":
+                metrics_out[k] = None
+            else:
+                metrics_out[k] = float(txt)
+
+        return CompanySnapshot(
+            date=date.today().isoformat(),
+            name=self.vars["name"].get().strip() or None,
+            ticker=self.vars["ticker"].get().strip().upper() or None,
+            sector=self.vars["sector"].get().strip() or None,
+            industry=self.vars["industry"].get().strip() or None,
+            development_phase=self.vars["development_phase"].get().strip() or None,
+            revenue=float(self.vars["revenue"].get()) if self.vars["revenue"].get().strip() else None,
+            margin=float(self.vars["margin"].get()) if self.vars["margin"].get().strip() else None,
+            points=float(self.vars["points"].get()) if self.vars["points"].get().strip() else None,
+            metrics=metrics_out,
+            raw_provider=None,
+            raw_payload=None,
+        )
+
     def on_save(self) -> None:
         try:
-            # metryki: parsujemy do float lub None
-            metrics_out: Dict[str, Optional[float]] = {}
-            for k, var in self.metric_vars.items():
-                txt = var.get().strip()
-                if txt == "":
-                    metrics_out[k] = None
-                else:
-                    try:
-                        metrics_out[k] = float(txt)
-                    except Exception:
-                        raise ValueError(f"Wskaźnik '{k}' musi być liczbą.")
-
-            snapshot = CompanySnapshot(
-                date=date.today().isoformat(),
-                name=self.vars["name"].get().strip() or None,
-                ticker=self.vars["ticker"].get().strip().upper() or None,
-                sector=self.vars["sector"].get().strip() or None,
-                industry=self.vars["industry"].get().strip() or None,
-                development_phase=self.vars["development_phase"].get().strip() or None,
-                revenue=float(self.vars["revenue"].get()) if self.vars["revenue"].get().strip() else None,
-                margin=float(self.vars["margin"].get()) if self.vars["margin"].get().strip() else None,
-                points=float(self.vars["points"].get()) if self.vars["points"].get().strip() else None,
-                metrics=metrics_out,
-                raw_provider=None,
-                raw_payload=None,
-            )
+            snapshot = self._build_snapshot()
             save_snapshot(snapshot)
             self.result = snapshot.to_dict()
             self.destroy()

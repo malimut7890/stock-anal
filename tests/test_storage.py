@@ -3,40 +3,68 @@
 
 import os
 import tempfile
-from datetime import date, timedelta
-
+from src.core import storage
 from src.core.models import CompanySnapshot
-from src.core.storage import save_snapshot, load_ticker
 
 
 def test_save_snapshot_overwrite_same_day(monkeypatch):
     with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setenv("APP_DATA_DIR", tmp)
-        t = "TEST"
+        # przekieruj DATA_DIR
+        monkeypatch.setattr(storage, "APP_DIR", tmp)
+        monkeypatch.setattr(storage, "DATA_DIR", os.path.join(tmp, "data"))
 
-        snap1 = CompanySnapshot(date=date.today().isoformat(), ticker=t, name="A")
-        save_snapshot(snap1)
-        snap2 = CompanySnapshot(date=date.today().isoformat(), ticker=t, name="B")
-        save_snapshot(snap2)
+        snap1 = CompanySnapshot(
+            date="2025-08-10",
+            name="A",
+            ticker="TEST",
+            sector=None,
+            industry=None,
+            development_phase=None,
+            revenue=None,
+            margin=None,
+            points=None,
+            metrics={},
+            raw_provider=None,
+            raw_payload=None,
+        )
+        storage.save_snapshot(snap1)
 
-        data = load_ticker(t)
-        assert len(data) == 1
-        assert data[0]["name"] == "B"
+        # drugi zapis tego samego dnia – powinien nadpisać (czyli nadal 1 rekord)
+        snap2 = CompanySnapshot(
+            date="2025-08-10",
+            name="B",
+            ticker="TEST",
+            sector=None,
+            industry=None,
+            development_phase=None,
+            revenue=None,
+            margin=None,
+            points=None,
+            metrics={},
+            raw_provider=None,
+            raw_payload=None,
+        )
+        storage.save_snapshot(snap2)
+        arr = storage.load_snapshots("TEST")
+        assert len(arr) == 1
+        assert arr[0]["name"] == "B"
 
-
-def test_save_snapshot_append_next_day(monkeypatch):
-    with tempfile.TemporaryDirectory() as tmp:
-        monkeypatch.setenv("APP_DATA_DIR", tmp)
-        t = "TEST2"
-
-        d1 = date.today()
-        d2 = d1 + timedelta(days=1)
-
-        snap1 = CompanySnapshot(date=d1.isoformat(), ticker=t, name="A")
-        save_snapshot(snap1)
-        snap2 = CompanySnapshot(date=d2.isoformat(), ticker=t, name="B")
-        save_snapshot(snap2)
-
-        data = load_ticker(t)
-        assert len(data) == 2
-        assert {d["name"] for d in data} == {"A", "B"}
+        # kolejny dzień – dopisuje
+        snap3 = CompanySnapshot(
+            date="2025-08-11",
+            name="C",
+            ticker="TEST",
+            sector=None,
+            industry=None,
+            development_phase=None,
+            revenue=None,
+            margin=None,
+            points=None,
+            metrics={},
+            raw_provider=None,
+            raw_payload=None,
+        )
+        storage.save_snapshot(snap3)
+        arr = storage.load_snapshots("TEST")
+        assert len(arr) == 2
+        assert arr[-1]["name"] == "C"

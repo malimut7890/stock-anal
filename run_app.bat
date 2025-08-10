@@ -2,23 +2,27 @@
 @echo off
 setlocal
 
-REM Tworzenie/aktywacja wirtualnego środowiska i uruchomienie aplikacji
-set BASE_DIR=%~dp0
-cd /d "%BASE_DIR%"
-
-if not exist ".venv" (
-  echo Tworzenie srodowiska .venv...
-  py -3 -m venv .venv
+REM Uruchom aplikację zawsze z venv – bez potrzeby aktywacji w PowerShell.
+set VENV_PY="%~dp0.venv\Scripts\python.exe"
+if not exist %VENV_PY% (
+  echo [run_app] Nie znaleziono srodowiska .venv – tworzę...
+  py -3 -m venv ".venv"
 )
 
-call ".venv\Scripts\activate.bat"
+REM Upewnij się, że mamy wymagane pakiety (cicha instalacja jeśli brak)
+%VENV_PY% - <<PYCODE
+import importlib, sys
+mods = ["tkinter"]
+missing = []
+for m in mods:
+    try:
+        importlib.import_module(m)
+    except Exception:
+        missing.append(m)
+if missing:
+    print("[run_app] Brakuje:", ", ".join(missing))
+PYCODE
 
-python -m pip install --upgrade pip
-if exist "requirements.txt" (
-  pip install -r requirements.txt
-)
-
-echo Uruchamianie aplikacji...
-python "run.py"
-
+REM Start GUI
+%VENV_PY% "%~dp0run.py"
 endlocal

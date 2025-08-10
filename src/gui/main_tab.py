@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk, messagebox
-from typing import Dict, Any, List, Optional
-
-from api.registry import fetch_overview_best_effort
-from core.models import CompanySnapshot
-from core.storage import save_snapshot, latest_snapshot
+from typing import Optional
 from datetime import date
+
+from src.api.registry import fetch_overview_merge_missing
+from src.core.models import CompanySnapshot
+from src.core.storage import save_snapshot, latest_snapshot
 from .dialogs import EditCompanyDialog
 
 
@@ -18,9 +18,9 @@ class MainTab(ttk.Frame):
     """
     Zakładka główna:
     - dodanie wielu tickerów naraz (np. nvda, rklb, nu)
-    - tabelka z kolumnami: nazwa/ticker/sektor/branża/punkty/więcej
-    - wybór wielu pozycji i przycisk "Pobierz" (pobranie danych z API i zapis do JSON)
-    - przycisk "Więcej..." otwiera okno edycji wybranej spółki
+    - tabelka: nazwa / ticker / sektor / branża / punkty / więcej
+    - zaznaczenie wielu pozycji + "Pobierz" → uzupełnienie braków przez wiele API (merge)
+    - "Więcej..." → okno edycji
     """
 
     COLUMNS = ("nazwa", "ticker", "sektor", "branża", "punkty", "więcej")
@@ -71,7 +71,6 @@ class MainTab(ttk.Frame):
             return
 
         for t in parts:
-            # Dodaj wiersz pusty jeżeli nie istnieje
             if not self._find_row_by_ticker(t):
                 self.tree.insert("", "end", values=("", t, "", "", "", "Edytuj"))
         self.tickers_var.set("")
@@ -100,7 +99,7 @@ class MainTab(ttk.Frame):
             if not ticker:
                 continue
 
-            data = fetch_overview_best_effort(ticker)
+            data = fetch_overview_merge_missing(ticker)
             if not data:
                 messagebox.showwarning("Uwaga", f"Nie udało się pobrać danych dla {ticker}.")
                 continue
@@ -117,11 +116,10 @@ class MainTab(ttk.Frame):
                 points=None,
                 metrics=data.get("metrics") or {},
                 raw_provider=data.get("raw_provider"),
-                raw_payload=data.get("raw_payload"),
+                raw_payload={"sources": data.get("raw_sources", [])},
             )
             save_snapshot(snap)
 
-            # aktualizacja widoku
             vals[0] = snap.name or ""
             vals[2] = snap.sector or ""
             vals[3] = snap.industry or ""
@@ -134,7 +132,6 @@ class MainTab(ttk.Frame):
             messagebox.showinfo("Sukces", f"Zaktualizowano dane dla {updated} spółek.")
 
     def open_more(self) -> None:
-        """Otwórz edycję dla jednego (pierwszego zaznaczonego) wiersza."""
         selection = self.tree.selection()
         if not selection:
             messagebox.showinfo("Informacja", "Zaznacz wiersz do edycji.")
@@ -146,7 +143,6 @@ class MainTab(ttk.Frame):
             messagebox.showwarning("Uwaga", "Brak tickera w wybranym wierszu.")
             return
 
-        # Pobierz ostatnią migawkę – jeśli brak, użyj danych z widoku
         snap = latest_snapshot(ticker) or {
             "name": vals[0] or ticker,
             "ticker": ticker,
@@ -161,7 +157,6 @@ class MainTab(ttk.Frame):
         dlg = EditCompanyDialog(self, snap)
         self.wait_window(dlg)
         if dlg.result:
-            # zaktualizuj wiersz
             res = dlg.result
             vals[0] = res.get("name") or ""
             vals[2] = res.get("sector") or ""

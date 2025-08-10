@@ -1,30 +1,38 @@
-#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# ŚCIEŻKA: C:\Users\Msi\Desktop\stock anal\run.py
-
+# ŚCIEŻKA: C:\Users\Msi\Desktop\stock anal\core\__init__.py
 """
-Punkt wejścia aplikacji "stock anal".
-Uruchamia GUI oraz przygotowuje środowisko logowania błędów.
+Shim kompatybilności dla starych importów typu:
+    from core import config
+    from core.metrics import NUMERIC_FIELDS
+itp.
+
+Wewnątrz przekierowuje do właściwych modułów w paczce `src.core.*`.
+Dzięki temu nie musimy teraz zmieniać wszystkich istniejących plików.
 """
 
-import os
-import sys
+from importlib import import_module as _im
+from types import ModuleType as _ModuleType
+from typing import Any as _Any
 
-# Dodanie ścieżki src/ do importów
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SRC_DIR = os.path.join(BASE_DIR, "src")
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
+# Załaduj często używane moduły z góry:
+config: _ModuleType = _im("src.core.config")
+metrics: _ModuleType = _im("src.core.metrics")
+storage: _ModuleType = _im("src.core.storage")
+error_handler: _ModuleType = _im("src.core.error_handler")
+models: _ModuleType = _im("src.core.models")
+scoring: _ModuleType = _im("src.core.scoring")
 
-from core.error_handler import setup_logging  # noqa: E402
-from gui.app import run_app  # noqa: E402
-
-
-def main() -> None:
-    """Główna funkcja uruchamiająca aplikację."""
-    setup_logging(error_only=True)  # logujemy wyłącznie błędy do logs/error.log
-    run_app()
+__all__ = ["config", "metrics", "storage", "error_handler", "models", "scoring"]
 
 
-if __name__ == "__main__":
-    main()
+def __getattr__(name: str) -> _Any:
+    """
+    Lazy proxy, np. `core.xyz` -> `src.core.xyz` jeśli istnieje.
+    """
+    try:
+        mod = _im(f"src.core.{name}")
+        globals()[name] = mod
+        __all__.append(name)
+        return mod
+    except Exception as e:
+        raise AttributeError(f"Brak modułu core.{name}: {e}") from e
