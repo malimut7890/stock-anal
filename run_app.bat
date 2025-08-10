@@ -1,17 +1,11 @@
 @echo off
-setlocal
-set "ROOT=%~dp0"
-set "VENV=%ROOT%.venv"
-set "PY=%VENV%\Scripts\python.exe"
-
-if not exist "%PY%" (
-  echo [run_app] Tworzę venv...
-  py -3 -m venv "%VENV%"
+setlocal ENABLEDELAYEDEXPANSION
+cd /d "%~dp0"
+if exist ".venv\Scripts\activate.bat" (
+    call ".venv\Scripts\activate.bat"
+) else (
+    echo [run_app] Uwaga: nie znaleziono .venv\Scripts\activate.bat - uruchamiam systemowego Pythona.
 )
-
-rem (opcjonalnie) ciche doinstalowanie zależności projektu
-"%PY%" -m pip install -r "%ROOT%requirements.txt" >nul 2>&1
-
 echo [run_app] Start GUI...
-"%PY%" "%ROOT%run.py"
+python "%~dp0run.py"
 endlocal

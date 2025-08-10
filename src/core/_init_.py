@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Shim: pozwala na stare importy typu `from core import config`,
-przekierowując je do modułów w `src.core`.
+Shim: pozwala na importy typu `from core import config`, przekierowując je do `src.core.*`.
 """
 from importlib import import_module as _im
 from types import ModuleType as _ModuleType
