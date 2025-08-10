@@ -1,28 +1,17 @@
-:: ŚCIEŻKA: C:\Users\Msi\Desktop\stock anal\run_app.bat
 @echo off
 setlocal
+set "ROOT=%~dp0"
+set "VENV=%ROOT%.venv"
+set "PY=%VENV%\Scripts\python.exe"
 
-REM Uruchom aplikację zawsze z venv – bez potrzeby aktywacji w PowerShell.
-set VENV_PY="%~dp0.venv\Scripts\python.exe"
-if not exist %VENV_PY% (
-  echo [run_app] Nie znaleziono srodowiska .venv – tworzę...
-  py -3 -m venv ".venv"
+if not exist "%PY%" (
+  echo [run_app] Tworzę venv...
+  py -3 -m venv "%VENV%"
 )
 
-REM Upewnij się, że mamy wymagane pakiety (cicha instalacja jeśli brak)
-%VENV_PY% - <<PYCODE
-import importlib, sys
-mods = ["tkinter"]
-missing = []
-for m in mods:
-    try:
-        importlib.import_module(m)
-    except Exception:
-        missing.append(m)
-if missing:
-    print("[run_app] Brakuje:", ", ".join(missing))
-PYCODE
+rem (opcjonalnie) ciche doinstalowanie zależności projektu
+"%PY%" -m pip install -r "%ROOT%requirements.txt" >nul 2>&1
 
-REM Start GUI
-%VENV_PY% "%~dp0run.py"
+echo [run_app] Start GUI...
+"%PY%" "%ROOT%run.py"
 endlocal
